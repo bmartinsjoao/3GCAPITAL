@@ -76,13 +76,14 @@
   const term = $('#term');
   const adminRate = $('#admin-rate');
   const reserveRate = $('#reserve-rate');
+  const simulationUI = Object.fromEntries(["credit-value","term-value","monthly-value","result-credit","result-term","result-admin-rate","result-reserve-rate","result-admin","result-reserve","result-total"].map((id) => [id, document.getElementById(id)]));
   let selectedGoal = 'imovel';
   let currentSimulation = null;
   let requestedSimulation = null;
   const paintRange = (range) => range.style.setProperty('--range-progress', `${(Number(range.value) - Number(range.min)) / (Number(range.max) - Number(range.min)) * 100}%`);
   const updateSimulation = () => {
     if (!adminRate.checkValidity() || !reserveRate.checkValidity()) {
-      $('#monthly-value').textContent = 'Revise as taxas';
+      simulationUI["monthly-value"].textContent = 'Revise as taxas';
       currentSimulation = null;
       return;
     }
@@ -92,20 +93,27 @@
     const reserve = value * Number(reserveRate.value) / 100;
     const total = value + admin + reserve;
     currentSimulation = { goal: plans[selectedGoal].name, value, months, adminRate: Number(adminRate.value), reserveRate: Number(reserveRate.value), monthly: total / months };
-    $('#credit-value').textContent = wholeMoney(value);
-    $('#term-value').textContent = `${months} meses`;
-    $('#monthly-value').textContent = money(total / months);
-    $('#result-credit').textContent = money(value);
-    $('#result-term').textContent = `${months} meses`;
-    $('#result-admin-rate').textContent = `(${percentage(Number(adminRate.value))}%)`;
-    $('#result-reserve-rate').textContent = `(${percentage(Number(reserveRate.value))}%)`;
-    $('#result-admin').textContent = money(admin);
-    $('#result-reserve').textContent = money(reserve);
-    $('#result-total').textContent = money(total);
+    simulationUI["credit-value"].textContent = wholeMoney(value);
+    simulationUI["term-value"].textContent = `${months} meses`;
+    simulationUI["monthly-value"].textContent = money(total / months);
+    simulationUI["result-credit"].textContent = money(value);
+    simulationUI["result-term"].textContent = `${months} meses`;
+    simulationUI["result-admin-rate"].textContent = `(${percentage(Number(adminRate.value))}%)`;
+    simulationUI["result-reserve-rate"].textContent = `(${percentage(Number(reserveRate.value))}%)`;
+    simulationUI["result-admin"].textContent = money(admin);
+    simulationUI["result-reserve"].textContent = money(reserve);
+    simulationUI["result-total"].textContent = money(total);
     paintRange(credit);
     paintRange(term);
   };
-  $('#simulator-form').addEventListener('input', updateSimulation);
+  let simulationFrame = 0;
+  $('#simulator-form').addEventListener('input', (event) => {
+    if (event.target.type === 'radio' || simulationFrame) return;
+    simulationFrame = window.requestAnimationFrame(() => {
+      simulationFrame = 0;
+      updateSimulation();
+    });
+  });
   $('#simulator-form').addEventListener('submit', (event) => event.preventDefault());
   document.querySelectorAll('input[name="goal"]').forEach((radio) => radio.addEventListener('change', () => {
     selectedGoal = radio.value;
@@ -119,6 +127,8 @@
     updateSimulation();
   }));
   $('#simulation-cta').addEventListener('click', (event) => {
+    if (simulationFrame) { window.cancelAnimationFrame(simulationFrame); simulationFrame = 0; }
+    updateSimulation();
     if (!currentSimulation) {
       event.preventDefault();
       $('.simulation-assumptions').open = true;
